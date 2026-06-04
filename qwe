@@ -1,0 +1,218 @@
+local currentmenu: Model = nil
+local modal: ScreenGui = nil
+local connections = {}
+
+local icondictionary = {
+	["Flashlight Attachment"] = "rbxassetid://75258383801297";
+	["SMG Rail Silencer"] = "rbxassetid://109462603960643";
+	["MP7A1"] = "rbxassetid://137678637605796"; 
+	["Glock 17"] = "rbxassetid://97226431170385";
+	["Standard Pouch"] = "rbxassetid://140415748983312"; 
+	["Impact Smiley"] = "rbxassetid://10086707742";
+	["FAMAS F1"] = "rbxassetid://79159699310804"; 
+	["Sniper Silencer"] = "rbxassetid://105661342975063";
+	["Tracer Pouch"] = "rbxassetid://115696526967798"; 
+	["Laser Attachment"] = "rbxassetid://78994595623566";
+	["Grip Attachment"] = "rbxassetid://94381838728287";
+	["Grappler"] = "rbxassetid://74239460214025";
+	["Reflex Sight"] = "rbxassetid://112056143704393";
+	["Classic M1911"] = "rbxassetid://120186079951204";
+	["MP5"] = "rbxassetid://110320875038161";
+	["Beretta"] = "rbxassetid://112695216190523";
+	["Pistol Silencer"] = "rbxassetid://132149250701691";
+	["Super-Shorty"] = "rbxassetid://116340285447855";
+	["R870"] = "rbxassetid://117905844610684"; 
+	["Python"] = "rbxassetid://73514934121020";
+	["USP"] = "rbxassetid://15709947364";
+	["Rifle Silencer"] = "rbxassetid://71293311043736";
+	["UZI"] = "rbxassetid://132832291664956";
+	["Glock 18"] = "rbxassetid://121112091699307"
+}
+
+
+function CloseMenu()
+	for _,v in pairs(connections) do
+		if typeof(v) == "RBXScriptConnection" then
+			v:Disconnect()
+		else
+			v:Cancel()
+		end
+		
+	end
+	
+	if currentmenu then
+		currentmenu:Destroy()
+	end
+
+	if modal then
+		modal:Destroy()
+	end
+end
+
+function NewMenu()
+	CloseMenu()
+	
+	currentmenu = game.ReplicatedStorage.GuiObjects.BuyMenu:Clone()
+	currentmenu.Name = "ForceBuyMenu"
+	currentmenu.Parent = workspace.Terrain
+	
+	currentmenu:WaitForChild("Info"):WaitForChild("Gui")
+	local info = currentmenu.Info.Gui:WaitForChild("Item")
+	currentmenu.Info.Gui:WaitForChild("Warning").Text = "Mod Spawn Wheel"
+    currentmenu.Info.Gui:WaitForChild("Warning").TextColor3 = Color3.new(0,1,1)
+	currentmenu.Info.Gui:WaitForChild("Selections").Text = ""
+	currentmenu.Info.Gui:WaitForChild("TotalPrice").Text = ""
+	
+	modal = Instance.new("ScreenGui",game.Players.LocalPlayer.PlayerGui)
+	local mo = Instance.new("TextButton",modal)
+	mo.BackgroundTransparency = 1
+	mo.Text = ""
+	mo.Modal = true
+	
+	for _,v in pairs(currentmenu:GetDescendants()) do
+		if v.Name == "LockIcon" then
+			v:Destroy()
+		end
+		if v.Name == "RadialButton" then
+			v:SetAttribute("HoverPointer",false)
+			v:SetAttribute("HoverVibrate",false)
+			
+			v:WaitForChild("Gui"):WaitForChild("Icon").Image = icondictionary[v:GetAttribute("Item")]
+		end
+	end
+end
+
+local selections = {}
+
+local function checkselect(cframe,s,vr)
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = {currentmenu}
+	params.FilterType = Enum.RaycastFilterType.Include
+
+	local ray = workspace:Raycast(cframe.Position,cframe.LookVector * 20,params)
+
+	if ray and ray.Instance and ray.Instance.Name == "RadialButton" then
+		if vr then
+			local po = workspace:FindFirstChild(s.."PointerForceMenu") or Instance.new("Part",workspace)
+			po.Name = s.."PointerForceMenu"
+			po.Transparency = 0
+			po.Material = Enum.Material.Neon
+			po.Size = Vector3.new(ray.Distance,.01,.01)
+			po.CFrame = cframe * CFrame.new(0,0,-ray.Distance/2) * CFrame.Angles(0,math.rad(90),0)
+			po.CanCollide = false
+			po.CanTouch = false
+			po.CanQuery = false
+		end
+		
+		selections[s] = ray.Instance
+	else
+		if vr then
+			local po = workspace:FindFirstChild(s.."PointerForceMenu")
+			
+			if po then
+				po.Transparency = 1
+			end
+		end
+		
+		selections[s] = nil
+	end
+end
+
+local function attemptclick(button)
+	print(button)
+	if button and button.Name == "RadialButton" then
+		button.Click:Play()
+		game.ReplicatedStorage.Events.BuyItems:FireServer({button:GetAttribute("Item")})
+	end
+end
+
+local function isSelected(button)
+	for _,sel in pairs(selections) do
+		if sel == button then
+			return true
+		end
+	end
+	return false
+end
+
+game["Run Service"].RenderStepped:Connect(function()
+	local char = game.Players.LocalPlayer.Character
+
+	if currentmenu then
+		if char and char:FindFirstChild("VRHealth") and char:FindFirstChild("Torso") then
+			if char.VRHealth.Value > 0 then
+				currentmenu:PivotTo(char.Torso.CFrame * CFrame.new(0,1,-5))
+			else
+				currentmenu:PivotTo(workspace.Camera.CFrame * CFrame.new(0,-.5,-5))
+			end
+			
+		else
+			currentmenu:PivotTo(workspace.Camera.CFrame * CFrame.new(0,0,-3))
+		end
+
+		if game.VRService.VREnabled then
+			local right =  workspace.Camera.CFrame * game.VRService:GetUserCFrame(Enum.UserCFrame.RightHand)
+			local left = workspace.Camera.CFrame * game.VRService:GetUserCFrame(Enum.UserCFrame.LeftHand)
+
+			checkselect(right,"Right",true)
+			checkselect(left,"Left",true)
+		else
+			checkselect(CFrame.lookAt(workspace.Camera.CFrame.Position,game.Players.LocalPlayer:GetMouse().Hit.Position),"Mouse")
+		end
+
+		local hovered = nil
+
+		for _,v in pairs(currentmenu:GetChildren()) do
+			if v.Name == "RadialButton" then
+				if isSelected(v) then
+					hovered = v
+					v.Color = Color3.fromRGB(0,153,255)
+				else
+					v.Color = Color3.fromRGB(17,17,17)
+				end
+			end
+		end
+		
+		if currentmenu:FindFirstChild("Info") then
+			if hovered then
+				currentmenu.Info.Gui.Item.Text = hovered:GetAttribute("Item")
+			else
+				currentmenu.Info.Gui.Item.Text = ""
+			end
+		end
+	end
+end)
+
+game.UserInputService.InputChanged:Connect(function(i)
+	if i.KeyCode == Enum.KeyCode.Thumbstick2 then
+		if i.Position.Y < -.5 then
+			CloseMenu()
+		end
+	end
+end)
+
+game.UserInputService.InputBegan:Connect(function(i,p)
+	if i.KeyCode == Enum.KeyCode.E then
+		CloseMenu()
+	end
+	
+	if i.KeyCode == Enum.KeyCode.ButtonX then
+		NewMenu()
+	end
+	
+	if i.KeyCode == Enum.KeyCode.ButtonR2 then
+		attemptclick(selections["Right"])
+	end
+	if i.KeyCode == Enum.KeyCode.ButtonL2 then
+		attemptclick(selections["Left"])
+	end
+	if i.UserInputType == Enum.UserInputType.MouseButton1 then
+		attemptclick(selections["Mouse"])
+	end
+	
+	if not p then 
+		if i.KeyCode == Enum.KeyCode.Q then
+			NewMenu()
+		end
+	end
+end)
